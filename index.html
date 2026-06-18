@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lissajous Curves</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #fff;
+  color: #111;
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  padding: 20px 16px 40px;
+}
+
+h1 {
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: normal;
+  margin-bottom: 20px;
+}
+
+.app { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+.canvases {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.canvas-wrap { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+
+.canvas-label { font-size: 11px; color: #888; }
+
+canvas { display: block; border: 1px solid #ccc; }
+
+.controls {
+  border: 1px solid #ccc;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.ctrl-group { display: flex; flex-direction: column; gap: 10px; }
+
+.ctrl-group-title {
+  font-size: 11px;
+  color: #888;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #ddd;
+}
+
+.slider-row { display: flex; flex-direction: column; gap: 3px; }
+
+.slider-header { display: flex; justify-content: space-between; }
+
+.slider-val { font-variant-numeric: tabular-nums; color: #555; }
+
+input[type="range"] { width: 100%; }
+
+.ratio-section { display: flex; flex-direction: column; gap: 8px; }
+.ratio-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.ratio-btn { display: none; }
+.ratio-btn + label {
+  padding: 3px 10px;
+  border: 1px solid #bbb;
+  cursor: pointer;
+  user-select: none;
+}
+.ratio-btn:checked + label { background: #111; color: #fff; border-color: #111; }
+
+.trail-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.trail-lbl-text { color: #555; }
+
+.trail-btn { display: none; }
+.trail-btn + label {
+  padding: 3px 10px;
+  border: 1px solid #bbb;
+  cursor: pointer;
+  user-select: none;
+}
+.trail-btn:checked + label { background: #111; color: #fff; border-color: #111; }
+
+.reset-btn {
+  align-self: flex-end;
+  background: none;
+  border: 1px solid #bbb;
+  padding: 4px 12px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.reset-btn:hover { border-color: #111; }
+
+@media (max-width: 680px) {
+  .controls-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Lissajous Curves</h1>
+
+  <div class="canvases">
+    <div class="canvas-wrap">
+      <div class="canvas-label">Closed Form</div>
+      <canvas id="cvStatic" width="340" height="400"></canvas>
+    </div>
+    <div class="canvas-wrap">
+      <div class="canvas-label">Pen on Paper</div>
+      <canvas id="cvAnim"   width="800" height="400"></canvas>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="controls-grid">
+
+      <!-- left: curve params -->
+      <div class="ctrl-group">
+        <div class="ctrl-group-title">Curve Parameters</div>
+
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="slider-lbl">Phase Offset (δ)</span>
+            <span class="slider-val" id="phaseDisp">0.50π</span>
+          </div>
+          <input type="range" id="slPhase" min="0" max="628" value="157" step="1">
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="slider-lbl">X Amplitude</span>
+            <span class="slider-val" id="xAmpDisp">0.90</span>
+          </div>
+          <input type="range" id="slXAmp" min="10" max="100" value="90" step="1">
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="slider-lbl">Y Amplitude</span>
+            <span class="slider-val" id="yAmpDisp">0.90</span>
+          </div>
+          <input type="range" id="slYAmp" min="10" max="100" value="90" step="1">
+        </div>
+      </div>
+
+      <!-- right: animation params -->
+      <div class="ctrl-group">
+        <div class="ctrl-group-title">Pen on Paper</div>
+
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="slider-lbl">Pen Speed</span>
+            <span class="slider-val" id="penDisp">1.0×</span>
+          </div>
+          <input type="range" id="slPen" min="1" max="80" value="10" step="1">
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="slider-lbl">Paper Speed</span>
+            <span class="slider-val" id="paperDisp">60 px/s</span>
+          </div>
+          <input type="range" id="slPaper" min="0" max="400" value="60" step="1">
+        </div>
+
+        <div class="trail-row">
+          <span class="trail-lbl-text">Trail</span>
+          <input type="radio" class="trail-btn" name="trail" id="tr1"  value="1"        checked>
+          <label for="tr1">1×</label>
+          <input type="radio" class="trail-btn" name="trail" id="tr4"  value="4">
+          <label for="tr4">4×</label>
+          <input type="radio" class="trail-btn" name="trail" id="tr16" value="16">
+          <label for="tr16">16×</label>
+          <input type="radio" class="trail-btn" name="trail" id="trInf" value="Infinity">
+          <label for="trInf">∞</label>
+        </div>
+
+        <button class="reset-btn" id="btnReset">Reset Paper</button>
+      </div>
+    </div>
+
+    <!-- frequency ratio buttons -->
+    <div class="ratio-section">
+      <div class="ctrl-group-title">Frequency Ratio  a : b</div>
+      <div class="ratio-grid" id="ratioGrid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ─── State ──────────────────────────────────────────────────────────────────
+const S = {
+  phase:      Math.PI / 2,
+  xAmp:       0.90,
+  yAmp:       0.90,
+  freqA:      1,
+  freqB:      2,
+  penSpeed:   1.0,   // multiplier; omega = penSpeed * 2π rad/sec
+  paperSpeed: 60,    // px / sec the paper scrolls upward
+  trailMult:  1,     // trail length multiplier (1 / 4 / 16 / Infinity)
+};
+
+const RATIOS = [
+  [1,1],[1,2],[1,3],[2,3],[3,4],[3,5],[4,5],[5,6],[2,5],[3,7],[5,7],[4,7]
+];
+
+// ─── Static Canvas ───────────────────────────────────────────────────────────
+const cvS  = document.getElementById('cvStatic');
+const ctxS = cvS.getContext('2d');
+
+function drawStatic() {
+  const W = cvS.width, H = cvS.height;
+  const cx = W / 2, cy = H / 2;
+  const maxR = Math.min(W, H) / 2 - 22;
+  const rx = maxR * S.xAmp;
+  const ry = maxR * S.yAmp;
+  const { freqA: a, freqB: b, phase: delta } = S;
+
+  ctxS.fillStyle = '#000';
+  ctxS.fillRect(0, 0, W, H);
+
+  // Axis guides
+  ctxS.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctxS.lineWidth = 1;
+  ctxS.beginPath();
+  ctxS.moveTo(cx, 10); ctxS.lineTo(cx, H - 10);
+  ctxS.moveTo(10, cy); ctxS.lineTo(W - 10, cy);
+  ctxS.stroke();
+
+  // Lissajous curve
+  const steps = 2400;
+  ctxS.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * 2 * Math.PI;
+    const x = cx + rx * Math.sin(a * t + delta);
+    const y = cy + ry * Math.sin(b * t);
+    i === 0 ? ctxS.moveTo(x, y) : ctxS.lineTo(x, y);
+  }
+  ctxS.strokeStyle = '#fff';
+  ctxS.lineWidth = 1.5;
+  ctxS.stroke();
+
+  // Label
+  ctxS.fillStyle = 'rgba(255,255,255,0.4)';
+  ctxS.font = '11px monospace';
+  ctxS.fillText(`${a} : ${b}   δ = ${(S.phase / Math.PI).toFixed(2)}π`, 8, H - 8);
+}
+
+// ─── Animated "Pen on Paper" Canvas ─────────────────────────────────────────
+const cvA  = document.getElementById('cvAnim');
+const ctxA = cvA.getContext('2d');
+
+let animT      = 0;   // running parametric time (radians)
+let paperScroll = 0;  // total pixels paper has scrolled
+let lastTs     = null;
+let pts        = [];  // {xn, yn, scroll}
+
+function resetAnim() {
+  animT = 0;
+  paperScroll = 0;
+  pts = [];
+  lastTs = null;
+}
+
+// Pen sits near the LEFT edge; history trails off to the RIGHT
+const PEN_X_FRAC = 0.18;
+
+function drawAnim() {
+  const W = cvA.width, H = cvA.height;
+  const maxR = H / 2 - 22;
+  const cx   = W * PEN_X_FRAC;
+  const cy   = H / 2;
+  // rx/ry only needed for the live pen-tip dot; history uses baked pixel offsets
+  const rx   = maxR * S.xAmp;
+  const ry   = maxR * S.yAmp;
+
+  // Background
+  ctxA.fillStyle = '#000';
+  ctxA.fillRect(0, 0, W, H);
+
+  // Scrolling ruled lines — vertical lines drifting RIGHT with the paper
+  const spacing = 38;
+  const lineOff = paperScroll % spacing;
+  ctxA.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctxA.lineWidth = 0.5;
+  ctxA.beginPath();
+  for (let x = lineOff - spacing; x <= W + spacing; x += spacing) {
+    ctxA.moveTo(x, 0);
+    ctxA.lineTo(x, H);
+  }
+  ctxA.stroke();
+
+  // Horizontal centre guide (neutral Y position)
+  ctxA.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctxA.lineWidth = 1;
+  ctxA.beginPath();
+  ctxA.moveTo(0, cy); ctxA.lineTo(W, cy);
+  ctxA.stroke();
+
+  // ── Trail (quadratic bezier smoothing through midpoints) ────────
+  if (pts.length > 2) {
+    ctxA.lineWidth = 1.5;
+    ctxA.lineCap  = 'round';
+    ctxA.lineJoin = 'round';
+    ctxA.strokeStyle = '#fff';
+
+    ctxA.beginPath();
+    let drawing = false;
+    let prevOff = false;
+    let prevX = 0, prevY = 0;
+
+    for (let i = 0; i < pts.length; i++) {
+      const p  = pts[i];
+      const sx = cx + p.dx + (paperScroll - p.scroll);
+      const sy = cy + p.dy;
+      const off = sx < -4 || sx > W + 4;
+
+      if (off) {
+        if (drawing && !prevOff) {
+          // finish segment with a line to the last real point
+          ctxA.lineTo(prevX, prevY);
+          ctxA.stroke();
+          ctxA.beginPath();
+          drawing = false;
+        }
+        prevOff = true;
+        prevX = sx; prevY = sy;
+        continue;
+      }
+
+      if (!drawing || prevOff) {
+        ctxA.moveTo(sx, sy);
+        drawing = true;
+      } else {
+        // control point = prev sample, endpoint = midpoint between prev and current
+        const midX = (prevX + sx) / 2;
+        const midY = (prevY + sy) / 2;
+        ctxA.quadraticCurveTo(prevX, prevY, midX, midY);
+      }
+      prevX = sx; prevY = sy;
+      prevOff = false;
+    }
+    // close to the final point
+    if (drawing) { ctxA.lineTo(prevX, prevY); ctxA.stroke(); }
+  }
+
+  // Fade-out on the RIGHT (older history dissolves into the past)
+  if (S.paperSpeed > 2) {
+    const fadeW = Math.min(W * 0.22, 180);
+    const g = ctxA.createLinearGradient(W - fadeW, 0, W, 0);
+    g.addColorStop(0,   'rgba(0,0,0,0)');
+    g.addColorStop(0.3, 'rgba(0,0,0,0.3)');
+    g.addColorStop(1,   'rgba(0,0,0,0.97)');
+    ctxA.fillStyle = g;
+    ctxA.fillRect(W - fadeW, 0, fadeW, H);
+  }
+
+  // Pen tip
+  const tipX = cx + Math.sin(S.freqA * animT + S.phase) * rx;
+  const tipY = cy + Math.sin(S.freqB * animT) * ry;
+
+  ctxA.fillStyle = '#fff';
+  ctxA.beginPath();
+  ctxA.arc(tipX, tipY, 3, 0, Math.PI * 2);
+  ctxA.fill();
+
+  // Info label
+  ctxA.fillStyle = 'rgba(255,255,255,0.3)';
+  ctxA.font = '11px monospace';
+  ctxA.fillText(`pen ${S.penSpeed.toFixed(1)}×   paper ${S.paperSpeed} px/s`, 8, H - 8);
+}
+
+// ─── Animation Loop ───────────────────────────────────────────────────────────
+function tick(ts) {
+  if (!lastTs) { lastTs = ts; requestAnimationFrame(tick); return; }
+  const dt = Math.min((ts - lastTs) / 1000, 0.05);
+  lastTs = ts;
+
+  const omega  = S.penSpeed * 2;            // rad / sec
+
+  // Compute scale once so stored offsets are in pixels, not normalised units.
+  // This means amplitude changes only affect future points, not history.
+  const maxR = cvA.height / 2 - 22;
+  const rx   = maxR * S.xAmp;
+  const ry   = maxR * S.yAmp;
+
+  // Sub-step for smooth sampling (~100 samples per radian).
+  // Also advance paperScroll per sub-step so the scroll is spread evenly
+  // across the frame — avoids column-bunching that causes jagged lines.
+  const dAngle      = omega * dt;
+  const nSteps      = Math.max(1, Math.ceil(dAngle / 0.01));
+  const subDA       = dAngle / nSteps;
+  const subScroll   = S.paperSpeed * dt / nSteps;
+
+  for (let i = 0; i < nSteps; i++) {
+    animT      += subDA;
+    paperScroll += subScroll;
+    pts.push({
+      dx:     Math.sin(S.freqA * animT + S.phase) * rx,
+      dy:     Math.sin(S.freqB * animT) * ry,
+      scroll: paperScroll,
+    });
+  }
+
+  // Cull points — scale with trailMult; ∞ keeps everything up to a hard cap
+  const W = cvA.width;
+  const tm = S.trailMult;
+  if (tm === Infinity) {
+    if (pts.length > 400_000) pts.splice(0, pts.length - 400_000);
+  } else if (S.paperSpeed > 2) {
+    // visible window: pen sits at PEN_X_FRAC of W, history stretches to the right
+    const maxAge = (W * (1 - PEN_X_FRAC) + 40) * tm;
+    while (pts.length > 0 && paperScroll - pts[0].scroll > maxAge) pts.shift();
+  } else {
+    const ptsPer2Pi = Math.ceil((2 * Math.PI) / 0.01); // ≈628
+    const keep = ptsPer2Pi * 2 * tm;
+    if (pts.length > keep) pts.splice(0, pts.length - keep);
+  }
+
+  drawAnim();
+  requestAnimationFrame(tick);
+}
+
+// ─── Controls ─────────────────────────────────────────────────────────────────
+function bindSlider(id, dispId, get, set, fmt) {
+  const sl   = document.getElementById(id);
+  const disp = document.getElementById(dispId);
+  disp.textContent = fmt(get());
+  sl.addEventListener('input', () => {
+    set(sl.value);
+    disp.textContent = fmt(get());
+  });
+}
+
+// Phase  (slider: 0–628 → 0–2π / 100)
+bindSlider('slPhase','phaseDisp',
+  () => S.phase,
+  v  => { S.phase = v / 100; drawStatic(); },
+  v  => (v / Math.PI).toFixed(2) + 'π'
+);
+
+// X Amp  (slider: 10–100 → 0.10–1.00)
+bindSlider('slXAmp','xAmpDisp',
+  () => S.xAmp,
+  v  => { S.xAmp = v / 100; drawStatic(); },
+  v  => v.toFixed(2)
+);
+
+// Y Amp
+bindSlider('slYAmp','yAmpDisp',
+  () => S.yAmp,
+  v  => { S.yAmp = v / 100; drawStatic(); },
+  v  => v.toFixed(2)
+);
+
+// Pen speed  (slider: 1–80 → 0.1–8.0)
+bindSlider('slPen','penDisp',
+  () => S.penSpeed,
+  v  => { S.penSpeed = v / 10; },
+  v  => v.toFixed(1) + '×'
+);
+
+// Paper speed
+bindSlider('slPaper','paperDisp',
+  () => S.paperSpeed,
+  v  => { S.paperSpeed = parseInt(v, 10); },
+  v  => v + ' px/s'
+);
+
+// Ratio radio buttons
+const ratioGrid = document.getElementById('ratioGrid');
+RATIOS.forEach(([a, b], idx) => {
+  const id = `r${a}_${b}`;
+  const inp = document.createElement('input');
+  inp.type = 'radio';
+  inp.name = 'ratio';
+  inp.id   = id;
+  inp.value = `${a}:${b}`;
+  inp.className = 'ratio-btn';
+  if (a === S.freqA && b === S.freqB) inp.checked = true;
+
+  const lbl = document.createElement('label');
+  lbl.htmlFor = id;
+  lbl.textContent = `${a} : ${b}`;
+
+  inp.addEventListener('change', () => {
+    S.freqA = a;
+    S.freqB = b;
+    drawStatic();
+  });
+
+  ratioGrid.appendChild(inp);
+  ratioGrid.appendChild(lbl);
+});
+
+// Trail length buttons
+document.querySelectorAll('.trail-btn').forEach(btn => {
+  btn.addEventListener('change', () => {
+    S.trailMult = btn.value === 'Infinity' ? Infinity : parseInt(btn.value, 10);
+  });
+});
+
+// Reset button
+document.getElementById('btnReset').addEventListener('click', resetAnim);
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+drawStatic();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
